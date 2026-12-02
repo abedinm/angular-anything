@@ -150,3 +150,38 @@ test('a case folder that is a symbolic link is refused by name', async () => {
     await rm(root, { recursive: true, force: true });
   }
 });
+
+test('a case folder without case.json is refused by name', async () => {
+  const root = await mkdtemp(join(tmpdir(), 'aa-case-'));
+  try {
+    await mkdir(join(root, 'cases', 'tiny', 'empty'), { recursive: true });
+    await assert.rejects(loadSuite(root, 'tiny'), (error: Error) => {
+      assert.equal(error.message, 'cases/tiny/empty has no case.json');
+      return true;
+    });
+  } finally {
+    await rm(root, { recursive: true, force: true });
+  }
+});
+
+test('a .json file in the suite folder is refused by name, other files are ignored', async () => {
+  const root = await mkdtemp(join(tmpdir(), 'aa-case-'));
+  try {
+    const body = JSON.stringify({ ...valid, id: 'real', steps: [valid.steps[0]] });
+    await mkdir(join(root, 'cases', 'tiny', 'real'), { recursive: true });
+    await writeFile(join(root, 'cases', 'tiny', 'real', 'case.json'), body);
+    await writeFile(join(root, 'cases', 'tiny', 'README.md'), 'notes');
+    await writeFile(join(root, 'cases', 'tiny', '.DS_Store'), '');
+    assert.deepEqual((await loadSuite(root, 'tiny')).map((loaded) => loaded.case.id), ['real']);
+    await writeFile(join(root, 'cases', 'tiny', 'loose.json'), body);
+    await assert.rejects(loadSuite(root, 'tiny'), (error: Error) => {
+      assert.equal(
+        error.message,
+        'cases/tiny/loose.json is a file, a case is a folder with a case.json in it (cases/tiny/loose/case.json)',
+      );
+      return true;
+    });
+  } finally {
+    await rm(root, { recursive: true, force: true });
+  }
+});

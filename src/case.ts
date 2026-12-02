@@ -135,10 +135,18 @@ export async function loadSuite(root: string, suite: string): Promise<LoadedCase
   const cases: LoadedCase[] = [];
   const link = entries.find((entry) => entry.isSymbolicLink());
   if (link) throw new Error(`${join(directory, link.name)} is a symbolic link, a case is a folder of its own`);
+  const loose = entries.find((entry) => entry.isFile() && entry.name.endsWith('.json'));
+  if (loose) {
+    const folder = join('cases', suite, loose.name.slice(0, -'.json'.length));
+    throw new Error(`${join('cases', suite, loose.name)} is a file, a case is a folder with a case.json in it (${join(folder, 'case.json')})`);
+  }
   for (const entry of entries.filter((entry) => entry.isDirectory()).sort((a, b) => a.name.localeCompare(b.name))) {
     const file = join(directory, entry.name, 'case.json');
+    const bytes = await readFile(file).catch((error: NodeJS.ErrnoException) => {
+      if (error.code === 'ENOENT') throw new Error(`${join('cases', suite, entry.name)} has no case.json`);
+      throw new Error(`${file}: ${error.message}`);
+    });
     try {
-      const bytes = await readFile(file);
       cases.push({ case: parseCase(bytes.toString('utf8'), checkName('case id', entry.name)), sha256: sha256(bytes) });
     } catch (error) {
       throw new Error(`${file}: ${(error as Error).message}`);
