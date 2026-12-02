@@ -45,10 +45,11 @@ The port is a normal Angular project made with the Angular CLI (`ng new`). The t
 - `replay` is `gate` without the lock check. It takes no `--original-source` or `--port-source`.
 - `drift` says whether the original changed or the port regressed.
 - `--original-url` (`gate`, `replay`, `drift`; required for `drift`) also compares sizes, positions and screenshots (screenshots never fail the gate).
+- `--case <id>` (`replay`, `gate`, `drift`; give it once for each case) runs only the named cases, for example `--case add-task --case trim-title`. An id that is not a case of the suite is a usage error (exit 2) that lists the ids. The whole suite is still read, so a broken `case.json` anywhere fails the run. The summary says `Ran 2 of 19 cases (--case).`, `report.json` has `subset`, and `gate --case` does not check for recordings whose case is gone. `record` takes no `--case`. While you fix one case, use `--case`, and run the whole gate before you call the port done.
 - `--redact` (`replay`, `gate`) writes shapes only, no values.
 - `--original-source <dir> --port-source <dir>` (`gate`) fails a port that holds recorded values the original source does not hold. In the layout above: `--original-source ../original --port-source src`. The port source folder must not hold `recordings/` or `cases/`, or their own files fail the check, so do not give the root of the project. The original source folder must not hold the port source or `recordings/`, or lie inside `recordings/`.
 
-`record` and `gate` take a while: in one trial 24 cases took about 2.5 minutes to record and 2 minutes to gate. There is no option that runs a single case, so run both with a long timeout.
+`record` and `gate` take a while: in one trial 24 cases took about 2.5 minutes to record and 2 minutes to gate. `gate` can run only some cases with `--case`, but `record` always runs the whole suite, so run both with a long timeout.
 
 Exit codes of `gate` and `replay`: 0 everything matches, 1 mismatch or refused recording, 2 wrong command line.
 

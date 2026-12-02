@@ -1,6 +1,6 @@
 import { mkdir, readdir, readFile, writeFile } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
-import { describeStep, loadSuite } from './case.ts';
+import { describeStep, loadSuite, UsageError } from './case.ts';
 import { compareCase, LAYERS, LAYER_NAMES } from './compare.ts';
 import type { Layer, LayerResult } from './compare.ts';
 import { laidOut, measure, stored } from './layout.ts';
@@ -57,17 +57,27 @@ async function readJson<T>(directory: string, file: string): Promise<T> {
   }
 }
 
-type Replaying = Options & { gate: boolean; original?: URL; redact?: boolean; drift?: boolean; sources?: Sources };
+type Replaying = Options & { gate: boolean; original?: URL; redact?: boolean; drift?: boolean; sources?: Sources; only?: string[] };
 
 export async function replay(options: Replaying): Promise<number> {
-  const { root, suite, source, url, gate, original, redact, drift, sources } = options;
+  const { root, suite, source, url, gate, original, redact, drift, sources, only } = options;
   const out = join(root, 'reports', source);
-  const cases = await loadSuite(root, suite);
+  const suiteCases = await loadSuite(root, suite);
+  const named = only && new Set(only);
+  const unknown = [...(named ?? [])].filter((id) => !suiteCases.some((loaded) => loaded.case.id === id));
+  if (unknown.length > 0) {
+    const ids = suiteCases.map((loaded) => loaded.case.id);
+    throw new UsageError(
+      `--case ${unknown.map((id) => JSON.stringify(id)).join(', ')} ${unknown.length === 1 ? 'is not a case' : 'are not cases'} of the suite ${suite}, ` +
+        (ids.length > 0 ? `which has ${ids.join(', ')}` : 'which has no cases'),
+    );
+  }
+  const cases = named ? suiteCases.filter((loaded) => named.has(loaded.case.id)) : suiteCases;
   const literals =
     sources &&
     (await checkLiterals({
       recordings: join(root, 'recordings'),
-      ids: cases.map((loaded) => loaded.case.id),
+      ids: suiteCases.map((loaded) => loaded.case.id),
       source,
       originalSource: resolve(root, sources.originalSource),
       portSource: resolve(root, sources.portSource),
@@ -86,6 +96,7 @@ export async function replay(options: Replaying): Promise<number> {
       result: 'fail',
       cases: [],
       ...(literals ? { literals } : {}),
+      ...(named ? { subset: { ran: cases.map((loaded) => loaded.case.id), of: suiteCases.length } } : {}),
     };
     await mkdir(out, { recursive: true });
     const found: Found[] = [];
@@ -226,7 +237,7 @@ export async function replay(options: Replaying): Promise<number> {
       }
     }
 
-    if (gate) {
+    if (gate && !named) {
       const recordings = join(root, 'recordings', source);
       const ids = new Set(cases.map((loaded) => loaded.case.id));
       for (const entry of await readdir(recordings, { withFileTypes: true }).catch(() => [])) {
@@ -242,7 +253,7 @@ export async function replay(options: Replaying): Promise<number> {
 
     report.distinct = distinct(found);
     const finished = finish(report);
-    const shown = redact ? redactReport(finished) : hideReport(finished, hider(cases.map((loaded) => loaded.case)));
+    const shown = redact ? redactReport(finished) : hideReport(finished, hider(suiteCases.map((loaded) => loaded.case)));
     const summary = summarize(shown, !redact);
     await writeFile(join(out, 'report.json'), toJson(shown));
     await writeFile(join(out, 'summary.txt'), `${summary}\n`);

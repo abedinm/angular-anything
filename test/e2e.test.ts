@@ -645,3 +645,77 @@ document.getElementById('box').style.width = (100 + Math.floor(Math.random() * 1
   }
   await rm(join(root, 'cases', 'random'), { recursive: true });
 });
+
+test('replay and gate run only the cases named with --case, still read the whole suite, and say that a subset ran', async () => {
+  const suite = join(root, 'cases', 'trio');
+  const lone = { format: 'angular-anything/case@1', viewport: { width: 800, height: 600 }, steps: steps.slice(0, 1) };
+  const write = (id: string, extra: object = {}) =>
+    mkdir(join(suite, id), { recursive: true }).then(() =>
+      writeFile(join(suite, id, 'case.json'), JSON.stringify({ ...lone, id, ...extra })),
+    );
+  const subset = (command: string, ...args: string[]) =>
+    run(command, 'trio', '--source', 'trio', '--url', empty, ...args);
+  const report = async () => JSON.parse(await readFile(join(root, 'reports', 'trio', 'report.json'), 'utf8'));
+  try {
+    for (const id of ['a', 'b', 'c']) await write(id);
+    const recording = await run('record', 'trio', '--source', 'trio', '--url', empty);
+    assert.equal(recording.status, 0, recording.output);
+    // c has a step more than its recording, so every run of c fails
+    await write('c', { steps: steps.slice(0, 2) });
+
+    const all = await subset('gate');
+    assert.equal(all.status, 1, all.output);
+    assert.doesNotMatch(all.output, /--case/);
+    assert.equal((await report()).subset, undefined, 'a run of the whole suite has no subset');
+
+    const one = await subset('gate', '--case', 'a');
+    assert.equal(one.status, 0, one.output);
+    assert.match(one.output, /^Ran 1 of 3 cases \(--case\)\.$/m);
+    assert.match(one.output, /^PASS {2}a /m);
+    assert.doesNotMatch(one.output, /^(PASS|FAIL) {2}[bc]/m);
+    assert.match(one.output, /^Recordings without a case were not checked: --case runs only some of the cases\.$/m);
+    assert.deepEqual((await report()).subset, { ran: ['a'], of: 3 });
+    assert.deepEqual((await report()).cases.map((item: { id: string }) => item.id), ['a']);
+
+    const two = await subset('replay', '--case', 'b', '--case', 'a');
+    assert.equal(two.status, 0, two.output);
+    assert.match(two.output, /^Ran 2 of 3 cases \(--case\)\.$/m);
+    assert.doesNotMatch(two.output, /Recordings without a case/, 'only gate says it');
+    assert.deepEqual((await report()).subset, { ran: ['a', 'b'], of: 3 }, 'the cases run in the order of the suite, once each');
+    assert.equal((await subset('replay', '--case', 'a', '--case', 'a')).status, 0);
+    assert.deepEqual((await report()).subset, { ran: ['a'], of: 3 });
+
+    const failing = await subset('replay', '--case', 'c');
+    assert.equal(failing.status, 1, failing.output);
+    assert.match(failing.output, /^Ran 1 of 3 cases \(--case\)\.$/m);
+    assert.match(failing.output, /^FAIL {2}c$/m);
+    assert.match(failing.output, /the recording has 1 steps, the case has 2/);
+
+    const unknown = await subset('gate', '--case', 'a', '--case', 'nope');
+    assert.equal(unknown.status, 2, unknown.output);
+    assert.match(unknown.output, /^--case "nope" is not a case of the suite trio, which has a, b, c\n\nUsage: angular-anything <command>/);
+    assert.equal(await exists(join(root, 'reports', 'trio', 'report.json')), false, 'a usage error leaves no report');
+    const several = await subset('replay', '--case', 'x', '--case', 'y');
+    assert.equal(several.status, 2, several.output);
+    assert.match(several.output, /^--case "x", "y" are not cases of the suite trio, which has a, b, c\n/);
+    assert.equal((await run('record', 'trio', '--source', 'trio', '--url', empty, '--case', 'a')).status, 2);
+    assert.equal((await run('gate', 'trio', '--source', 'trio', '--url', empty, '--case')).status, 2);
+
+    // a recording without a case: the whole gate fails on it, a subset does not look for it
+    const orphan = join(root, 'recordings', 'trio', 'removed');
+    await cp(join(root, 'recordings', 'trio', 'a'), orphan, { recursive: true });
+    assert.equal((await subset('gate', '--case', 'a')).status, 0);
+    const full = await subset('gate', '--case', 'a', '--case', 'b', '--case', 'c');
+    assert.equal(full.status, 1, 'c still fails');
+    assert.doesNotMatch(full.output, /^FAIL {2}removed/m);
+    await rm(orphan, { recursive: true });
+
+    // the whole suite is still read: a broken case anywhere fails the run
+    await writeFile(join(suite, 'b', 'case.json'), '{');
+    const broken = await subset('gate', '--case', 'a');
+    assert.equal(broken.status, 1, broken.output);
+    assert.match(broken.output, /^gate failed: .*b[\\/]case\.json: the case is not valid JSON/m);
+  } finally {
+    await rm(suite, { recursive: true, force: true });
+  }
+});

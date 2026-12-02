@@ -72,3 +72,17 @@ test('a gate or replay that stops at the command line leaves no report of an ear
     await rm(root, { recursive: true, force: true });
   }
 });
+
+test('record takes no --case, and --case needs a value', async () => {
+  const root = await mkdtemp(join(tmpdir(), 'aa-cli-'));
+  try {
+    const record = run(root, 'record', 'tiny', '--source', 'a', '--url', 'http://localhost:1', '--case', 'x');
+    assert.equal(record.status, 2, record.stdout + record.stderr);
+    assert.ok(record.stderr.startsWith('record takes no --case\n'), record.stderr);
+    const bare = run(root, 'gate', 'tiny', '--source', 'a', '--url', 'http://localhost:1', '--case');
+    assert.equal(bare.status, 2, bare.stdout + bare.stderr);
+    assert.match(bare.stderr, /^Option '--case <value>' argument missing/);
+  } finally {
+    await rm(root, { recursive: true, force: true });
+  }
+});

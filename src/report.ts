@@ -115,6 +115,7 @@ export type Report = {
   cases: CaseReport[];
   distinct?: Distinct;
   literals?: LiteralCheck;
+  subset?: { ran: string[]; of: number };
 };
 
 function onlyUnreadAttributes(differences: Difference[], unread: Unread): string[] {
@@ -217,8 +218,11 @@ function grouped({ cases, differences }: Distinct): string[] {
   return lines;
 }
 
-function verdict({ cases, result }: Report): string[] {
-  if (result === 'pass') return [`no drift: the original and the port match the recording in all ${count(cases.length, 'case')}`];
+function verdict({ cases, result, subset }: Report): string[] {
+  if (result === 'pass') {
+    const ran = subset ? `the ${count(cases.length, 'case')} that ran (--case), not the whole suite` : `all ${count(cases.length, 'case')}`;
+    return [`no drift: the original and the port match the recording in ${ran}`];
+  }
   const lines: string[] = [];
   const say = (words: string, test: (item: CaseReport) => boolean, then = '') => {
     const ids = cases.filter(test).map((item) => item.id);
@@ -270,10 +274,13 @@ function differentShots({ source, cases }: Report, images: boolean): string[] {
   return [...shots.slice(0, LISTED_GROUPS), `      and ${shots.length - LISTED_GROUPS} more in report.json`];
 }
 
-function checked({ command, literals }: Report): string[] {
+function checked({ command, literals, subset }: Report): string[] {
   if (command !== 'gate') return [];
-  if (!literals) return ['Recorded values in the port were not checked: no --original-source and --port-source were given.'];
-  return literals.found.length + literals.named.length === 0 ? ['Recorded values in the port were checked: nothing found.'] : [];
+  const lines = subset ? ['Recordings without a case were not checked: --case runs only some of the cases.'] : [];
+  if (!literals) return [...lines, 'Recorded values in the port were not checked: no --original-source and --port-source were given.'];
+  return literals.found.length + literals.named.length === 0
+    ? [...lines, 'Recorded values in the port were checked: nothing found.']
+    : lines;
 }
 
 export function summarize(report: Report, images = true): string {
@@ -281,6 +288,7 @@ export function summarize(report: Report, images = true): string {
     `angular-anything ${report.command}: ${report.result === 'pass' ? 'PASS' : 'FAIL'}`,
     `suite ${report.suite}, source ${report.source}, url ${report.url}${report.original ? `, original ${report.original}` : ''}`,
     `Playwright ${report.playwright}, ${report.browser}`,
+    ...(report.subset ? [`Ran ${report.subset.ran.length} of ${count(report.subset.of, 'case')} (--case).`] : []),
     '',
     ...(report.command === 'drift' && report.cases.length > 0 ? [...verdict(report), ''] : []),
   ];

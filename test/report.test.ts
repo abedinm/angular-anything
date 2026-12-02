@@ -126,3 +126,14 @@ test('without written images the summary names the case and the step only, and i
   assert.match(text, /^ {6}and 5 more in report\.json$/m);
   assert.doesNotMatch(text, /\.png/);
 });
+
+test('a summary of some cases says how many of how many ran, and a drift verdict says it was not the whole suite', () => {
+  const some = { ...finish(report([item([step()])])), subset: { ran: ['one'], of: 19 } };
+  assert.match(summarize(some), /^Ran 1 of 19 cases \(--case\)\.$/m);
+  assert.match(summarize(some), /^Recordings without a case were not checked: --case runs only some of the cases\.$/m);
+  assert.doesNotMatch(summarize(finish(report([item([step()])]))), /--case/);
+  const drift = summarize({ ...some, command: 'drift' });
+  assert.match(drift, /^no drift: the original and the port match the recording in the 1 case that ran \(--case\), not the whole suite$/m);
+  assert.doesNotMatch(drift, /Recordings without a case/);
+  assert.match(summarize({ ...some, subset: { ran: ['one'], of: 1 } }), /^Ran 1 of 1 case \(--case\)\.$/m);
+});
