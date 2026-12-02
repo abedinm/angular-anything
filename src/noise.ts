@@ -113,13 +113,13 @@ export function compile(list: Noise[]): Entry[] {
 }
 
 export function parseNoise(value: unknown): Noise[] {
-  if (!Array.isArray(value)) throw new Error('"noise" must be a list of { "layer", "path" }');
+  if (!Array.isArray(value)) throw new Error('"noise" must be a list of { "layer", "path" }, and "keep": false on the effects layer');
   const seen = new Set<string>();
   return value.map((entry, at) => {
     const where = `noise entry ${at + 1}`;
     if (typeof entry !== 'object' || entry === null || Array.isArray(entry)) throw new Error(`${where} is not an object`);
     const unknown = Object.keys(entry).filter((name) => name !== 'layer' && name !== 'path' && name !== 'keep');
-    if (unknown.length > 0) throw new Error(`${where} has the unknown key ${JSON.stringify(unknown[0])}, it takes "layer" and "path"`);
+    if (unknown.length > 0) throw new Error(`${where} has the unknown key ${JSON.stringify(unknown[0])}, it takes "layer" and "path", and "keep": false on the effects layer`);
     const { layer, path, keep } = entry as { layer: unknown; path: unknown; keep?: unknown };
     if (layer === 'screenshot') throw new Error(`${where}: a screenshot is never compared by the gate, so it needs no noise entry`);
     if (typeof layer !== 'string' || !(LAYERS as readonly string[]).includes(layer)) {

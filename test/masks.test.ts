@@ -388,14 +388,15 @@ test('a case may list noise, a case without noise is as before, and a key that i
 
 test('a noise entry that is broken is refused when the case is read', () => {
   const refused = (noise: unknown, message: RegExp) => assert.throws(() => parseCase(caseText({ noise }), 'c'), message);
-  refused('storage.cart', /"noise" must be a list/);
+  refused('storage.cart', /"noise" must be a list of \{ "layer", "path" \}, and "keep": false on the effects layer$/);
   refused({}, /"noise" must be a list/);
   refused(['x'], /noise entry 1 is not an object/);
   refused([{ layer: 'effects' }], /noise entry 1 needs a "path"/);
   refused([{ path: 'storage.x' }], /noise entry 1 needs a "layer"/);
   refused([{ layer: 'network', path: 'x' }], /noise entry 1 needs a "layer" of accessibility, dom, style, events, effects/);
   refused([{ layer: 'screenshot', path: '' }], /a screenshot is never compared by the gate/);
-  refused([{ layer: 'effects', path: 'storage.x', reason: 'y' }], /noise entry 1 has the unknown key "reason"/);
+  refused([{ layer: 'effects', path: 'storage.x', reason: 'y' }], /noise entry 1 has the unknown key "reason", it takes "layer" and "path", and "keep": false on the effects layer$/);
+  refused([{ layer: 'effects', path: 'storage.x', kept: false }], /noise entry 1 has the unknown key "kept", it takes "layer" and "path", and "keep": false on the effects layer$/);
   refused([{ layer: 'effects', path: 'storage..x' }], /noise entry 1: "storage..x" is not a path/);
   refused([{ layer: 'effects', path: '' }], /noise entry 1: "" is not a path: it is empty/);
   refused([{ layer: 'effects', path: 'storage.a' }, { layer: 'effects', path: 'storage["a"]' }], /noise entry 2 is listed twice: effects storage.a/);
