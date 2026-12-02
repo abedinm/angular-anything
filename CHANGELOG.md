@@ -10,3 +10,4 @@
 - A target that matches more than one element now lists the names that elements of its role have there, as the 0-match message does, and says to add a `name`, an `index` or a `within` target. `and more` now shows only when there are more than 10 different names (#57 by @abedinm).
 - `llms.txt` and the reference show the options `replay` and `gate` take (`--original-url`, `--redact`, and for `gate` also `--original-source` and `--port-source`), and say which commands take `--original-url` (#58 by @abedinm).
 - A `press` key that Playwright does not know (`Entr`, `Esc`, `Return`) is refused when the case is read, before any browser starts and before `record` sends the writes of earlier steps. The message does not repeat the key (#59 by @abedinm).
+- The error for an unknown key in a noise entry, and for a `noise` that is not a list, now say an entry also takes `"keep": false` on the effects layer, and so does the reference (#61 by @abedinm).
