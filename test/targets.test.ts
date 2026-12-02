@@ -43,7 +43,11 @@ const spaced = `<!doctype html><html lang="en"><head><meta charset="utf-8"><titl
 <script>
 document.getElementById('sort').addEventListener('change', (event) => (document.getElementById('out').textContent = event.target.value));
 </script></body></html>`;
-const pages: Record<string, string> = { '/list': list, '/sort': sort, '/spaced': spaced };
+const buttons = `<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Buttons</title></head>
+<body><button type="button">Save</button><button type="button">Delete</button><button type="button">Cancel</button><button type="button">Delete</button></body></html>`;
+const crowd = `<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Many</title></head>
+<body>${Array.from({ length: 12 }, (_, n) => `<button type="button">B${n + 1}</button>`).join('')}</body></html>`;
+const pages: Record<string, string> = { '/many': crowd, '/list': list, '/sort': sort, '/spaced': spaced, '/buttons': buttons };
 
 let browser: Browser;
 let base: URL;
@@ -123,11 +127,22 @@ test('a double click is one step, and it is no single click', async () => {
 
 test('a target that is not one element names how many it matched, and so does its container', async () => {
   const many = await run({ action: 'check', target: { role: 'checkbox' } });
-  assert.equal(many.error, 'step 2 (check checkbox): the target matches 2 elements');
+  assert.equal(many.error, 'step 2 (check checkbox): the target matches 2 elements, the checkbox elements here: 2 without a name'
+    + '; add a "name", an "index" from 1 or a "within" target');
   const past = await run({ action: 'check', target: { role: 'checkbox', index: 3 } });
   assert.equal(past.error, 'step 2 (check checkbox #3): the target matches 2 elements, so there is no #3');
   const outer = await run({ action: 'check', target: { role: 'checkbox', within: { role: 'listitem' } } });
-  assert.equal(outer.error, 'step 2 (check checkbox in listitem): the container listitem matches 2 elements');
+  assert.equal(outer.error, 'step 2 (check checkbox in listitem): the container listitem matches 2 elements, the listitem elements here: 2 without a name'
+    + '; add a "name", an "index" from 1 or a "within" target');
+  const shared = await runOn('/buttons', { action: 'click', target: { role: 'button', name: 'Delete' } });
+  assert.equal(shared.error, 'step 2 (click button "Delete"): the target matches 2 elements, the button elements here: "Save", "Delete", "Cancel"'
+    + '; add a "name", an "index" from 1 or a "within" target');
+  const capped = await runOn('/many', { action: 'click', target: { role: 'button' } });
+  assert.equal(capped.error, 'step 2 (click button): the target matches 12 elements, the button elements here: "B1", "B2", "B3", "B4", "B5", "B6", "B7", "B8", "B9", "B10", and more'
+    + '; add a "name", an "index" from 1 or a "within" target');
+  const every = await runOn('/buttons', { action: 'click', target: { role: 'button' } });
+  assert.equal(every.error, 'step 2 (click button): the target matches 4 elements, the button elements here: "Save", "Delete", "Cancel"'
+    + '; add a "name", an "index" from 1 or a "within" target');
 });
 
 test('a target that matches nothing names what its role holds there', async () => {
