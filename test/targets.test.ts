@@ -47,7 +47,17 @@ const buttons = `<!doctype html><html lang="en"><head><meta charset="utf-8"><tit
 <body><button type="button">Save</button><button type="button">Delete</button><button type="button">Cancel</button><button type="button">Delete</button></body></html>`;
 const crowd = `<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Many</title></head>
 <body>${Array.from({ length: 12 }, (_, n) => `<button type="button">B${n + 1}</button>`).join('')}</body></html>`;
-const pages: Record<string, string> = { '/many': crowd, '/list': list, '/sort': sort, '/spaced': spaced, '/buttons': buttons };
+const blocked = `<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Blocked</title>
+<style>
+  #cover { position: fixed; inset: 0; background: white }
+  #flat { width: 0; height: 0; padding: 0; border: 0; overflow: hidden }
+</style></head>
+<body><main><button type="button" disabled>Save</button>
+<label>Sort <select><option>Oldest first</option><option disabled>Newest first</option></select></label>
+<label>Grouped <select><option>Any</option><optgroup label="Later" disabled><option>Someday</option></optgroup></select></label>
+<label>Frozen <select disabled><option>One</option></select></label>
+<button type="button">Open</button><button type="button" id="flat">Flat</button></main><div id="cover"></div></body></html>`;
+const pages: Record<string, string> = { '/blocked': blocked, '/many': crowd, '/list': list, '/sort': sort, '/spaced': spaced, '/buttons': buttons };
 
 let browser: Browser;
 let base: URL;
@@ -143,6 +153,26 @@ test('a target that is not one element names how many it matched, and so does it
   const every = await runOn('/buttons', { action: 'click', target: { role: 'button' } });
   assert.equal(every.error, 'step 2 (click button): the target matches 4 elements, the button elements here: "Save", "Delete", "Cancel"'
     + '; add a "name", an "index" from 1 or a "within" target');
+});
+
+test('a step on a target that cannot be used says why instead of a bare timeout', async () => {
+  const button = await runOn('/blocked', { action: 'click', target: { role: 'button', name: 'Save' } });
+  assert.equal(button.error, 'step 2 (click button "Save"): the target is disabled');
+  const frozen = await runOn('/blocked', { action: 'select', target: { role: 'combobox', name: 'Frozen' }, option: 'One' });
+  assert.equal(frozen.error, 'step 2 (select "One" in combobox "Frozen"): the target is disabled');
+  const covered = await runOn('/blocked', { action: 'click', target: { role: 'button', name: 'Open' } });
+  assert.equal(covered.error, 'step 2 (click button "Open"): the target is covered by another element');
+  const flat = await runOn('/blocked', { action: 'click', target: { role: 'button', name: 'Flat' } });
+  assert.equal(flat.error, 'step 2 (click button "Flat"): the target is not visible');
+});
+
+test('a disabled option fails at once and names the option', async () => {
+  const started = performance.now();
+  const option = await runOn('/blocked', { action: 'select', target: { role: 'combobox', name: 'Sort' }, option: 'Newest first' });
+  assert.equal(option.error, 'step 2 (select "Newest first" in combobox "Sort"): the option "Newest first" is disabled');
+  const grouped = await runOn('/blocked', { action: 'select', target: { role: 'combobox', name: 'Grouped' }, option: 'Someday' });
+  assert.equal(grouped.error, 'step 2 (select "Someday" in combobox "Grouped"): the option "Someday" is disabled');
+  assert.ok(performance.now() - started < 4000);
 });
 
 test('a target that matches nothing names what its role holds there', async () => {

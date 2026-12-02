@@ -48,6 +48,7 @@ const OBSERVE_ATTEMPTS = 5;
 const WAIT_TIMEOUT_MS = 5000;
 const WINDOW_WAIT_MS = 200;
 const ACTION_TIMEOUT_MS = 5000;
+const UNUSABLE_MS = 1000;
 const SETTLE_TIMEOUT_MS = 30_000;
 
 export const launchBrowser = () => chromium.launch({ args: ['--disable-shared-workers'] });
@@ -626,9 +627,10 @@ function answered(response: Response | null): void {
 }
 
 async function selectOption(target: Locator, label: string): Promise<void> {
-  const { tag, labels } = await target.evaluate((element) => ({
+  const { tag, labels, disabled } = await target.evaluate((element) => ({
     tag: element.localName,
     labels: element instanceof HTMLSelectElement ? [...element.options].map((option) => option.label) : [],
+    disabled: element instanceof HTMLSelectElement ? [...element.options].map((option) => option.disabled || (option.parentElement instanceof HTMLOptGroupElement && option.parentElement.disabled)) : [],
   }));
   if (tag !== 'select') throw new Error(`the target is <${tag}>, not <select>`);
   const index = labels.indexOf(label);
@@ -638,12 +640,34 @@ async function selectOption(target: Locator, label: string): Promise<void> {
     const here = listed.length === 0 ? 'there is no option here' : `the options here: ${listed.join(', ')}`;
     throw new Error(`the option ${JSON.stringify(label)} matches 0 options, ${here}`);
   }
+  if (disabled[index]) throw new Error(`the option ${JSON.stringify(label)} is disabled`);
   // Select by position: Playwright's label matching also accepts whitespace-collapsed labels,
   // which could pick a different option than the one whose label matched exactly.
   await target.selectOption({ index });
 }
 
+// Playwright waits for the element to be usable and then reports only a timeout. Name the reason in fixed words,
+// and never print its call log, which holds the HTML of the element.
+async function reason(target: Locator, error: Error): Promise<string | undefined> {
+  if (await target.isDisabled({ timeout: UNUSABLE_MS }).catch(() => false)) return 'the target is disabled';
+  if (!(await target.isVisible().catch(() => true))) return 'the target is not visible';
+  if (error.message.includes('intercepts pointer events')) return 'the target is covered by another element';
+}
+
+// A page that is still leaving can leave these reads waiting, so they are bounded and the original error stands then.
+async function unusable(target: Locator, error: Error): Promise<Error> {
+  if (error.name !== 'TimeoutError') return error;
+  const found = await within(reason(target, error), () => 'the target could not be examined', UNUSABLE_MS).catch(() => undefined);
+  return found === undefined ? error : new Error(found);
+}
+
 async function perform(target: Locator, step: Extract<Step, { target: Target }>): Promise<void> {
+  await work(target, step).catch(async (error: Error) => {
+    throw await unusable(target, error);
+  });
+}
+
+async function work(target: Locator, step: Extract<Step, { target: Target }>): Promise<void> {
   switch (step.action) {
     case 'click':
       await target.click();
