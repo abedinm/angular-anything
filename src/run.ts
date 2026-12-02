@@ -600,8 +600,9 @@ async function present(scope: Page | Locator, role: Parameters<Page['getByRole']
     else names.push(JSON.stringify(JSON.parse(quoted)));
   }
   if (names.length === 0 && unnamed === 0) return `there is no ${role} here`;
-  const listed = [...new Set(names)].slice(0, 10);
-  const parts = [...listed, ...(names.length > listed.length ? ['and more'] : []), ...(unnamed > 0 ? [`${unnamed} without a name`] : [])];
+  const distinct = [...new Set(names)];
+  const listed = distinct.slice(0, 10);
+  const parts = [...listed, ...(distinct.length > listed.length ? ['and more'] : []), ...(unnamed > 0 ? [`${unnamed} without a name`] : [])];
   return `the ${role} elements here: ${parts.join(', ')}`;
 }
 
@@ -612,7 +613,7 @@ async function locate(page: Page, target: Target, label: string): Promise<Locato
   const count = await matches.count();
   if (count === 0) throw new Error(`${label} matches 0 elements, ${await present(scope, role)}`);
   if (target.index === undefined) {
-    if (count !== 1) throw new Error(`${label} matches ${count} elements`);
+    if (count !== 1) throw new Error(`${label} matches ${count} elements, ${await present(scope, role)}; add a "name", an "index" from 1 or a "within" target`);
     return matches;
   }
   if (count < target.index) throw new Error(`${label} matches ${count} elements, so there is no #${target.index}`);
