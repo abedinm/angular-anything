@@ -17,7 +17,7 @@ angular-anything gate <suite> --source <name> --url <port-url>
 angular-anything gate <suite> --source <name> --url <port-url> --original-url <original-url>   # also sizes, positions and screenshots
 angular-anything gate <suite> --source <name> --url <port-url> --redact                        # shapes only, no values and no screenshots
 angular-anything gate <suite> --source <name> --url <port-url> --original-source <dir> --port-source <dir>
-angular-anything replay <suite> --source <name> --url <port-url>                               # gate without the lock check
+angular-anything replay <suite> --source <name> --url <port-url> [--original-url <original-url>] [--redact]   # gate without the lock check
 angular-anything drift <suite> --source <name> --url <port-url> --original-url <original-url>  # which side moved
 ```
 
