@@ -72,6 +72,8 @@ const targetProblem = (value: unknown): string | undefined => {
   const reason = targetReason(value);
   return reason === undefined ? undefined : `needs a "target": ${reason}`;
 };
+const KEY_PROBLEM =
+  'needs a "key" Playwright knows: one character, or a key name such as Enter, Escape, ArrowDown, KeyA or Digit1, with modifiers joined by + (Shift+Tab)';
 const isSize = (value: unknown) => Number.isInteger(value) && (value as number) > 0;
 
 const STEP_KEYS: Record<string, string[]> = {
@@ -112,7 +114,7 @@ function stepProblem(step: unknown): string | undefined {
     case 'fill':
       return targetProblem(step.target) ?? (typeof step.value === 'string' ? undefined : 'needs a string "value"');
     case 'press':
-      return targetProblem(step.target) ?? (isText(step.key) ? undefined : 'needs a "key"');
+      return targetProblem(step.target) ?? (isText(step.key) && isPlaywrightKey(step.key) ? undefined : KEY_PROBLEM);
     case 'select':
       return targetProblem(step.target) ?? (isText(step.option) ? undefined : 'needs an "option", the label of the option to choose');
     case 'reload':
@@ -197,6 +199,40 @@ export const describeTarget = (target: Target): string =>
 
 const NAMED_KEY =
   /^((Shift|Control|Alt|Meta|ControlOrMeta)\+)*(Enter|Tab|Escape|Space|Backspace|Delete|Insert|Arrow(Up|Down|Left|Right)|Home|End|PageUp|PageDown|F\d{1,2}|Shift|Control|Alt|Meta)$/;
+
+// The names of the US keyboard layout of Playwright 1.65.1, which does not export them, and the
+// names it adds for Shift, Control, Alt and Meta. Also a key: a printable ASCII character, or a line break.
+export const KEY_NAMES: ReadonlySet<string> = new Set([
+  'Escape', 'Backspace', 'Tab', 'Enter', 'Space', 'CapsLock', 'AltGraph', 'ContextMenu',
+  'Shift', 'ShiftLeft', 'ShiftRight', 'Control', 'ControlLeft', 'ControlRight', 'ControlOrMeta',
+  'Alt', 'AltLeft', 'AltRight', 'Meta', 'MetaLeft', 'MetaRight',
+  'PrintScreen', 'ScrollLock', 'Pause', 'PageUp', 'PageDown', 'Insert', 'Delete', 'Home', 'End',
+  'ArrowLeft', 'ArrowUp', 'ArrowRight', 'ArrowDown',
+  'Backquote', 'Minus', 'Equal', 'Backslash', 'BracketLeft', 'BracketRight', 'Semicolon', 'Quote',
+  'Comma', 'Period', 'Slash',
+  'AudioVolumeMute', 'AudioVolumeDown', 'AudioVolumeUp', 'MediaTrackNext', 'MediaTrackPrevious', 'MediaPlayPause',
+  'NumLock', 'NumpadDivide', 'NumpadMultiply', 'NumpadSubtract', 'NumpadAdd', 'NumpadDecimal', 'NumpadEnter',
+  ...Array.from({ length: 12 }, (_, i) => `F${i + 1}`),
+  ...Array.from({ length: 10 }, (_, i) => `Digit${i}`),
+  ...Array.from({ length: 10 }, (_, i) => `Numpad${i}`),
+  ...Array.from('ABCDEFGHIJKLMNOPQRSTUVWXYZ', (letter) => `Key${letter}`),
+]);
+
+// Splits like Playwright does: on each "+" that follows a key, so "Shift++" is Shift and "+".
+function splitKey(key: string): string[] {
+  const parts: string[] = [];
+  let part = '';
+  for (const char of key) {
+    if (char === '+' && part) {
+      parts.push(part);
+      part = '';
+    } else part += char;
+  }
+  return [...parts, part];
+}
+
+export const isPlaywrightKey = (key: string): boolean =>
+  splitKey(key).every((part) => KEY_NAMES.has(part) || /^[ -~\n\r]$/.test(part));
 
 export const isNamedKey = (key: string): boolean => NAMED_KEY.test(key);
 

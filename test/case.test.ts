@@ -4,7 +4,8 @@ import { fileURLToPath } from 'node:url';
 import { mkdir, mkdtemp, rm, symlink, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { describeStep, loadSuite, parseCase, UsageError } from '../src/case.ts';
+import { chromium } from 'playwright';
+import { describeStep, KEY_NAMES, loadSuite, parseCase, UsageError } from '../src/case.ts';
 
 const target = { role: 'textbox', name: 'New task' };
 const valid = {
@@ -106,6 +107,35 @@ test('a broken case is rejected with the reason', () => {
   ];
   for (const [change, message] of broken) assert.throws(() => parse(change), message);
   assert.throws(() => parseCase('[]', 'every-step'), /the case is not an object/);
+});
+
+test('a press key that Playwright does not know is refused without printing it', () => {
+  for (const key of ['Entr', 'Return', 'Esc', 'Down', 'Shift+Entr', 'ab', 'Shift+', 'enter', ' Enter', 'é', '\t']) {
+    assert.throws(
+      () => parse((data) => (data.steps[2].key = key)),
+      (error: Error) => {
+        assert.match(error.message, /^step 3 needs a "key" Playwright knows: one character, or a key name such as Enter, Escape, ArrowDown, KeyA or Digit1, with modifiers joined by \+ \(Shift\+Tab\)$/);
+        assert.ok(!error.message.includes(`"${key}"`) && !error.message.includes(`'${key}'`), key);
+        return true;
+      },
+    );
+  }
+  for (const key of ['Enter', 'a', 'Shift+Tab', 'ControlOrMeta+KeyA', 'Digit1', 'F12', '+', 'Shift++', 'Control+Shift+ArrowDown', ' ', 'Numpad5', 'A', '\n']) {
+    assert.doesNotThrow(() => parse((data) => (data.steps[2].key = key)), key);
+  }
+});
+
+test('every key name of the list is one that Playwright presses', async () => {
+  const browser = await chromium.launch();
+  try {
+    const page = await browser.newPage();
+    for (const name of KEY_NAMES) await page.keyboard.press(name);
+    for (const char of ' !"#$%&\'()*+,-./0123456789:;<=>?@ABCDEFGHIJKLMNOPQRSTUVWXYZ[\\]^_`abcdefghijklmnopqrstuvwxyz{|}~') {
+      await page.keyboard.press(char);
+    }
+  } finally {
+    await browser.close();
+  }
 });
 
 test('the fixture suite loads: nineteen valid cases in the order of their ids', async () => {

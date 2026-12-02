@@ -112,12 +112,13 @@ test('record prints no typed value when a target matches nothing or two elements
   await failed('listed', /step 3 \(click button "Absent"\): the target matches 0 elements, the button elements here: "\[typed\]"/);
 });
 
-test('record prints no typed key that Playwright names in its own message', async () => {
+test('record refuses a press key that Playwright does not know and prints no typed key', async () => {
   await suite('key', '/echo', [press('Name', keyed)]);
-  await failed('key', /step 2 \(press a typed key on textbox "Name"\): .*Unknown key$/m);
+  await failed('key', /case\.json: step 2 needs a "key" Playwright knows: /);
   await suite('letter', '/echo', [press('Name', 'é€')]);
   const result = await record('letter');
   assert.equal(result.status, 1, result.output);
+  assert.match(result.output, /case\.json: step 2 needs a "key" Playwright knows: /);
   assert.ok(!result.output.includes('é€'), result.output);
 });
 
