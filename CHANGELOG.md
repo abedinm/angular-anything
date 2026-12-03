@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- An unknown command is named (`unknown command "recrod", did you mean "record"?`) before the usage and still exits 2. `--help` and `-h` after `doctor`, `record`, `replay`, `gate` or `drift` print the usage on stdout and exit 0, and no longer remove `reports/<source>` (#17 by @abedinm).
+
 ## 0.3.1 (2026-12-02)
 
 - A refused target now says what is wrong with it: an unknown key, a missing `role`, an empty `name`, an `index` below 1, or a problem inside `within` (#49 by @RajGahoi, also proposed in #51 by @badrisatyam1-ctrl).
@@ -14,4 +16,3 @@
 - A `press` key that Playwright does not know (`Entr`, `Esc`, `Return`) is refused when the case is read, before any browser starts and before `record` sends the writes of earlier steps. The message does not repeat the key (#59 by @abedinm).
 - The error for an unknown key in a noise entry, and for a `noise` that is not a list, now say an entry also takes `"keep": false` on the effects layer, and so does the reference (#61 by @abedinm).
 - A step on a disabled, not visible or covered element now fails with `the target is disabled`, `the target is not visible` or `the target is covered by another element` instead of `Timeout 5000ms exceeded` (when the cause cannot be found within one second, or a `fill`, `press` or `select` hits a covered element, the original timeout is kept), and a `select` of a disabled option fails at once with `the option "<label>" is disabled` (#60 by @abedinm).
-- An unknown command is named (`unknown command "recrod", did you mean "record"?`) before the usage and still exits 2. `--help` and `-h` after `doctor`, `record`, `replay`, `gate` or `drift` print the usage on stdout and exit 0, and no longer remove `reports/<source>` (#17 by @abedinm).
