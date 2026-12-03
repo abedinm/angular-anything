@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- An unknown command is named (`unknown command "recrod", did you mean "record"?`) before the usage and still exits 2. `--help` and `-h` after `doctor`, `record`, `replay`, `gate` or `drift` print the usage on stdout and exit 0, and no longer remove `reports/<source>` (#17 by @abedinm).
+
+## 0.3.1 (2026-12-02)
+
 - A refused target now says what is wrong with it: an unknown key, a missing `role`, an empty `name`, an `index` below 1, or a problem inside `within` (#49 by @RajGahoi, also proposed in #51 by @badrisatyam1-ctrl).
 - `replay` and `gate` name the recording file that is not valid JSON, for example `03.json is not valid JSON at position 2 (line 1 column 3)`, and still print none of its text (#50 by @RajGahoi, with the typed lock read from #52 by @badrisatyam1-ctrl).
 - A case folder without a `case.json` is refused by name (`cases/<suite>/<id> has no case.json`) instead of with a raw ENOENT, and a `.json` file directly in the suite folder is refused instead of skipped without a word (#54 by @abedinm).

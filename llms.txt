@@ -51,7 +51,7 @@ The port is a normal Angular project made with the Angular CLI (`ng new`). The t
 
 `record` and `gate` take a while: in one trial 24 cases took about 2.5 minutes to record and 2 minutes to gate. `gate` can run only some cases with `--case`, but `record` always runs the whole suite, so run both with a long timeout.
 
-Exit codes of `gate` and `replay`: 0 everything matches, 1 mismatch or refused recording, 2 wrong command line.
+Exit codes of `gate` and `replay`: 0 everything matches, 1 mismatch or refused recording, 2 wrong command line. `aa <command> --help` prints the usage and exits 0, without removing a report. An unknown command is named on the first line of the error (exit 2).
 
 ## A case
 

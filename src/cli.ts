@@ -103,9 +103,30 @@ async function verify(command: 'record' | 'replay' | 'gate' | 'drift', args: str
   }
 }
 
-const [command, ...args] = process.argv.slice(2);
+const commands = ['doctor', 'record', 'replay', 'gate', 'drift'];
 
-switch (command) {
+function closest(name: string): string | undefined {
+  const distance = (a: string, b: string) => {
+    let row = Array.from({ length: b.length + 1 }, (_, at) => at);
+    for (let i = 1; i <= a.length; i++) {
+      const next = [i];
+      for (let j = 1; j <= b.length; j++) {
+        next[j] = Math.min(row[j] + 1, next[j - 1] + 1, row[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
+      }
+      row = next;
+    }
+    return row[b.length];
+  };
+  const [best] = commands.map((known) => ({ known, away: distance(name, known) })).sort((a, b) => a.away - b.away);
+  return best.away <= 2 ? best.known : undefined;
+}
+
+const [command, ...args] = process.argv.slice(2);
+// --help and -h after a command print the usage before any option is read, so a report stays in place.
+const wantsHelp = commands.includes(command) && args.slice(0, args.indexOf('--') < 0 ? args.length : args.indexOf('--')).some((arg) => arg === '--help' || arg === '-h');
+
+if (wantsHelp) console.log(usage);
+else switch (command) {
   case 'doctor':
     process.exitCode = await doctor();
     break;
@@ -125,7 +146,10 @@ switch (command) {
   case '-h':
     console.log(usage);
     break;
-  default:
-    console.error(usage);
+  default: {
+    const near = command === undefined ? undefined : closest(command);
+    const named = command === undefined ? '' : `unknown command ${JSON.stringify(command)}${near ? `, did you mean "${near}"?` : ''}\n\n`;
+    console.error(`${named}${usage}`);
     process.exitCode = 2;
+  }
 }
